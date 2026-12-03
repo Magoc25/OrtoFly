@@ -879,6 +879,12 @@ async function main() {
   const T_VIVA = '11111111-1111-4111-8111-111111111111', T_SUMIU = '22222222-2222-4222-8222-222222222222';
   const X1 = '33333333-3333-4333-8333-333333333333', X2 = '44444444-4444-4444-8444-444444444444';
   const errs5 = [];
+  /* Rota que o duplo NAO conhece (guia r161a). O duplo responde com erro de rede, e o app
+     le erro de rede como "servidor offline" -- o mesmo catch que trata o caso real engole o
+     buraco do duplo, e a assercao seguinte pode ficar verde sem ter exercitado nada. Por
+     isso o registro mora AQUI, fora do app, e o cenario so passa com a lista vazia. Quem
+     quer simular rede caida usa resposta propria (falhaUpload, resposta4), nunca esta saida. */
+  const naoSimuladas5 = [];
   async function subir5(cfg) {
     const fake = { tarefas: new Map((cfg.tarefas || []).map(([u, t]) => [u, { ...t }])), cont: { info: 0, remove: 0, cancel: 0, list: 0, options: 0, init: 0, upload: 0, commit: 0, legado: 0, download: 0 }, corpos: [], cancelFalha: cfg.cancelFalha || null, criadas: [],
       abertas: new Map(), vistoNoUpload: [], reinicios: [], opfsApagado: [], idb: new Map(), tokens: [] };
@@ -961,6 +967,7 @@ async function main() {
         if (acao === 'cancel') { if (fake.cancelFalha) return json({ success: false, error: fake.cancelFalha }); fake.tarefas.get(uuid).code = 50; return json({ success: true }); }
         fake.tarefas.delete(uuid); return json({ success: true });
       }
+      naoSimuladas5.push(((o && o.method) || 'GET') + ' ' + p);   // registro FORA do app (r161a)
       return Promise.reject(new TypeError('rota nao simulada no duplo: ' + p));
     };
     const dom5 = new JSDOM(html, {
@@ -1445,6 +1452,8 @@ async function main() {
   const rejC5 = rejeicoes.slice(rej5);
   check('cenario 5: nenhuma excecao nao tratada (nem promessa rejeitada sem tratamento)', errs5.length === 0 && rejC5.length === 0);
   [...errs5, ...rejC5].forEach(e => console.error('       ' + e));
+  console.log('       [captura] rotas fora do duplo do NodeODM = ' + JSON.stringify(naoSimuladas5.slice(0, 10)));
+  check('cenario 5: o app so chamou rotas que o duplo do NodeODM conhece (o "offline" do app nao esconde buraco do duplo, r161a)', naoSimuladas5.length === 0);
 
   /* -- cenario 6: o SERVICE WORKER abrindo o app com sinal fraco (v1.27.0) ---------------------------------
      O jsdom nao roda service worker; aqui o sw.js de verdade roda num contexto do Node com `caches`, `fetch` e
